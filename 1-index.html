@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light" data-style="soft">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نظام إدارة الحسابات والمبيعات</title>
+<meta name="theme-color" content="#0f2347">
+<meta name="description" content="نظام متكامل لإدارة العملاء والمبيعات والخزنة والمصروفات">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ============ شاشة تسجيل الدخول ============ -->
+<div id="login" class="login hidden">
+  <form class="login-box" id="loginForm" autocomplete="off">
+    <div class="login-logo" id="loginLogo"></div>
+    <h1 id="loginTitle">نظام إدارة الحسابات والمبيعات</h1>
+    <p class="note" id="loginSub">سجّل الدخول للمتابعة</p>
+    <label>اسم المستخدم</label>
+    <input id="loginUser" autocomplete="username" placeholder="اسم المستخدم">
+    <label>كلمة المرور</label>
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+    <button class="btn primary block" type="submit">دخول</button>
+    <div class="note center" id="loginErr" style="color:var(--bad)"></div>
+    <div class="center" style="margin-top:6px"><button class="linkish" id="recoverBtn" type="button">نسيت كلمة المرور؟ استعادة الوصول</button></div>
+  </form>
+</div>
+
+<!-- ============ هيكل التطبيق ============ -->
+<div id="shell" class="app hidden">
+  <aside id="side" class="side">
+    <div class="brand">
+      <img id="sideLogo" alt="" class="brand-logo">
+      <div class="brand-txt">
+        <b id="sideName">شركتي للتجارة</b>
+        <span class="note">إدارة الحسابات والمبيعات</span>
+      </div>
+    </div>
+    <nav id="sideNav" class="side-nav"></nav>
+    <div class="side-foot">
+      <div id="sideUser" class="user-chip"></div>
+      <button class="btn ghost sm" id="logoutBtn" type="button">خروج</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menuBtn" type="button" aria-label="القائمة"></button>
+      <div class="topbar-title">
+        <img id="topLogo" alt="" class="top-logo">
+        <div>
+          <b id="pageTitle">الرئيسية</b>
+          <span class="note" id="companyLine"></span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="net" class="pill ok">متصل</span>
+        <button class="icon-btn" id="themeBtn" type="button" title="الوضع الليلي"></button>
+        <button class="icon-btn only-desktop" id="logoutBtn2" type="button" title="خروج"></button>
+      </div>
+    </header>
+    <main id="view" class="view"></main>
+  </div>
+
+  <nav id="bottomNav" class="bottom-nav"></nav>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
