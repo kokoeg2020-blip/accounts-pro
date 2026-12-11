@@ -1,48 +1,78 @@
 /* نظام إدارة الحسابات والمبيعات — العمل بدون إنترنت */
-const CACHE = 'accounts-pro-v1.0.0';
+const CACHE = 'accounts-pro-v1.0.1';
 const ASSETS = [
   './', './index.html', './app.css', './app.js', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png',
   './cairo-ar.woff2', './cairo-la.woff2'
 ];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+/* التثبيت: لا ينتظر نجاح كل الملفات حتى لا يتعطل التطبيق */
+self.addEventListener('install', event => {
+  self.skipWaiting();
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE);
+      await Promise.allSettled(ASSETS.map(async url => {
+        try {
+          const res = await fetch(url, { cache: 'reload' });
+          if (res && (res.ok || res.type === 'opaque')) await cache.put(url, res);
+        } catch (err) { /* تجاهل الملف الفاشل */ }
+      }));
+    } catch (err) { /* تجاهل */ }
+  })());
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+      await self.clients.claim();
+    } catch (err) { /* تجاهل */ }
+  })());
 });
 
-self.addEventListener('fetch', e => {
-  const req = e.request;
+self.addEventListener('fetch', event => {
+  const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== self.location.origin) return;
 
+  /* صفحات: الشبكة أولاً ثم النسخة المحفوظة */
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy));
-        return res;
-      }).catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
-    );
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok) {
+          const cache = await caches.open(CACHE);
+          cache.put('./index.html', fresh.clone());
+        }
+        return fresh;
+      } catch (err) {
+        const cache = await caches.open(CACHE);
+        return (await cache.match('./index.html')) || (await cache.match('./')) ||
+          new Response('أنت غير متصل بالإنترنت. افتح التطبيق مرة واحدة وأنت متصل ليعمل بعد ذلك بدون إنترنت.', {
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          });
+      }
+    })());
     return;
   }
 
-  e.respondWith(
-    caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
+  /* الملفات: النسخة المحفوظة أولاً مع تحديث في الخلفية */
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(req);
+    if (hit) {
+      fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); }).catch(() => { });
+      return hit;
+    }
+    try {
+      const res = await fetch(req);
+      if (res && res.ok) cache.put(req, res.clone());
+      return res;
+    } catch (err) {
+      return new Response('', { status: 504, statusText: 'offline' });
+    }
+  })());
 });
