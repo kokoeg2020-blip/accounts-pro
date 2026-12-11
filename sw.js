@@ -1,5 +1,5 @@
 /* نظام إدارة الحسابات والمبيعات — العمل بدون إنترنت */
-const CACHE = 'accounts-pro-v1.0.1';
+const CACHE = 'accounts-pro-v1.0.2';
 const ASSETS = [
   './', './index.html', './app.css', './app.js', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png',
