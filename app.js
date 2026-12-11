@@ -297,27 +297,67 @@ function range() {
   return [d, PER.to || d];
 }
 
+function periodDatesHTML(p) {
+  if (PER.mode === 'all') return '<span class="note">يعرض كل الحركات والفواتير بدون فلترة زمنية</span>';
+  if (PER.mode === 'year') {
+    const y = (PER.date || today()).slice(0, 4);
+    const cur = new Date().getFullYear();
+    let opts = '';
+    for (let i = cur + 1; i >= cur - 8; i--) opts += '<option value="' + i + '"' + (String(i) === y ? ' selected' : '') + '>' + i + '</option>';
+    return '<select id="' + p + 'Year" style="width:auto;min-width:110px;padding:7px 10px">' + opts + '</select>';
+  }
+  if (PER.mode === 'month') {
+    const ym = (PER.date || today()).slice(0, 7);
+    return '<input type="month" id="' + p + 'Month" value="' + esc(ym) + '">';
+  }
+  let h = '<input type="date" id="' + p + 'Date" value="' + esc(PER.date) + '">';
+  if (PER.mode === 'custom') {
+    h += '<span class="note">إلى</span><input type="date" id="' + p + 'To" value="' + esc(PER.to) + '">';
+  }
+  return h;
+}
+
 function periodUI(idPrefix) {
   const p = idPrefix || 'p';
   const m = PER.mode;
   const btns = [['day', 'اليوم'], ['month', 'الشهر'], ['year', 'السنة'], ['custom', 'مخصص'], ['all', 'الكل']]
     .map(([k, l]) => '<button type="button" data-pm="' + k + '" class="' + (m === k ? 'on' : '') + '">' + l + '</button>').join('');
-  let dates = '<input type="date" id="' + p + 'Date" value="' + esc(PER.date) + '">';
-  if (m === 'custom') dates += '<span class="note">إلى</span><input type="date" id="' + p + 'To" value="' + esc(PER.to) + '">';
-  return '<div class="period no-print"><div class="seg" id="' + p + 'Seg">' + btns + '</div><div class="dates">' + dates + '</div></div>';
+  return '<div class="period no-print"><div class="seg" id="' + p + 'Seg">' + btns + '</div>' +
+    '<div class="dates" id="' + p + 'Dates">' + periodDatesHTML(p) + '</div></div>';
 }
 
 function wirePeriod(prefix, rerender) {
   const p = prefix || 'p';
   const seg = document.getElementById(p + 'Seg');
-  if (!seg) return;
+  const dates = document.getElementById(p + 'Dates');
+  if (!seg || !dates) return;
+
+  const wireDates = () => {
+    dates.innerHTML = periodDatesHTML(p);
+    const dEl = document.getElementById(p + 'Date');
+    if (dEl) dEl.onchange = () => { PER.date = dEl.value || today(); rerender(); };
+    const mEl = document.getElementById(p + 'Month');
+    if (mEl) mEl.onchange = () => { PER.date = (mEl.value || today().slice(0, 7)) + '-01'; rerender(); };
+    const yEl = document.getElementById(p + 'Year');
+    if (yEl) yEl.onchange = () => { PER.date = yEl.value + '-01-01'; rerender(); };
+    const tEl = document.getElementById(p + 'To');
+    if (tEl) tEl.onchange = () => {
+      PER.to = tEl.value || today();
+      if (PER.to < PER.date) { PER.to = PER.date; tEl.value = PER.date; }
+      rerender();
+    };
+  };
+
   seg.querySelectorAll('[data-pm]').forEach(b => {
-    b.onclick = () => { PER.mode = b.dataset.pm; rerender(); };
+    b.onclick = () => {
+      PER.mode = b.dataset.pm;
+      if (PER.mode === 'custom' && (!PER.to || PER.to < PER.date)) PER.to = PER.date;
+      seg.querySelectorAll('[data-pm]').forEach(x => x.classList.toggle('on', x === b));
+      wireDates();
+      rerender();
+    };
   });
-  const dEl = document.getElementById(p + 'Date');
-  if (dEl) dEl.onchange = () => { PER.date = dEl.value || today(); rerender(); };
-  const tEl = document.getElementById(p + 'To');
-  if (tEl) tEl.onchange = () => { PER.to = tEl.value || today(); rerender(); };
+  wireDates();
 }
 
 function periodLabel() {
@@ -421,31 +461,56 @@ const PRESETS = [
   { name: 'تركواز', p: '#0b4f5c', a: '#ffce6b' }
 ];
 
+function hexToRgb(hex) {
+  let h = String(hex || '#000').trim().replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const num = parseInt(h.slice(0, 6), 16);
+  if (!isFinite(num)) return { r: 15, g: 35, b: 71 };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
+/* pct موجب يفتّح، سالب يغمّق */
+function shade(hex, pct) {
+  try {
+    const { r, g, b } = hexToRgb(hex);
+    const f = v => pct >= 0
+      ? Math.round(v + (255 - v) * pct / 100)
+      : Math.round(v * (1 + pct / 100));
+    return '#' + [f(r), f(g), f(b)].map(x => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0')).join('');
+  } catch (e) { return hex; }
+}
+
+/* لون النص المناسب فوق لون الخلفية */
+function readableOn(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return L > 0.45 ? '#12151c' : '#ffffff';
+}
+
 function applyTheme() {
   const t = D.settings.theme || {};
+  const p = t.primary || '#0f2347';
+  const a = t.accent || '#d4a843';
   const root = document.documentElement;
-  root.style.setProperty('--p', t.primary || '#0f2347');
-  root.style.setProperty('--p2', shade(t.primary || '#0f2347', 22));
-  root.style.setProperty('--acc', t.accent || '#d4a843');
-  root.style.setProperty('--acc2', shade(t.accent || '#d4a843', 30));
+  const pr = hexToRgb(p), ar = hexToRgb(a);
+  root.style.setProperty('--p', p);
+  root.style.setProperty('--p2', shade(p, 18));
+  root.style.setProperty('--p3', shade(p, -18));
+  root.style.setProperty('--on-p', readableOn(p));
+  root.style.setProperty('--acc', a);
+  root.style.setProperty('--acc2', shade(a, 18));
+  root.style.setProperty('--acc3', shade(a, -18));
+  root.style.setProperty('--on-acc', readableOn(a));
+  root.style.setProperty('--ring', 'rgba(' + ar.r + ',' + ar.g + ',' + ar.b + ',0.25)');
+  root.style.setProperty('--p-ring', 'rgba(' + pr.r + ',' + pr.g + ',' + pr.b + ',0.22)');
+  root.style.setProperty('--acc-soft', 'rgba(' + ar.r + ',' + ar.g + ',' + ar.b + ',0.14)');
   root.setAttribute('data-theme', t.mode === 'dark' ? 'dark' : 'light');
   root.setAttribute('data-style', t.style === 'flat' ? 'flat' : 'soft');
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', t.primary || '#0f2347');
+  if (meta) meta.setAttribute('content', p);
   const tb = $('#themeBtn');
   if (tb) tb.innerHTML = t.mode === 'dark' ? ICONS.sun : ICONS.moon;
-}
-
-function shade(hex, pct) {
-  try {
-    const h = hex.replace('#', '');
-    const num = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
-    let r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
-    r = Math.min(255, Math.round(r + (255 - r) * pct / 100));
-    g = Math.min(255, Math.round(g + (255 - g) * pct / 100));
-    b = Math.min(255, Math.round(b + (255 - b) * pct / 100));
-    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-  } catch (e) { return hex; }
 }
 /* =====================================================================
    العملاء
@@ -477,6 +542,7 @@ V.clients = function (view, parts) {
     (can('edit') ? '<button class="btn primary" id="addC" type="button">+ عميل جديد</button>' : '') +
     '<button class="btn ghost" id="bulkC" type="button">' + ICONS.whatsapp + ' رسالة واتساب جماعية</button>' +
     '<button class="btn ghost" id="selAll" type="button">تحديد الكل</button>' +
+    (can('del') ? '<button class="btn r" id="delSel" type="button" disabled>' + ICONS.trash + ' حذف المحدد</button>' : '') +
     '</div>' +
     '<div class="note" id="cCount" style="margin-top:8px"></div>' +
     '</div>' +
@@ -495,6 +561,8 @@ V.clients = function (view, parts) {
   function draw() {
     const arr = filtered();
     countEl.textContent = 'عدد العملاء: ' + D.clients.length + (q ? ' — نتائج البحث: ' + arr.length : '') + ' — محدد: ' + sel.size;
+    const ds = $('#delSel');
+    if (ds) ds.disabled = sel.size === 0;
     if (!arr.length) {
       list.innerHTML = '<div class="card"><div class="empty">' +
         (D.clients.length ? 'لا يوجد عميل مطابق لبحثك' : 'لا يوجد عملاء بعد. اضغط «+ عميل جديد» أو استورد قائمة عملائك من الإعدادات') + '</div></div>';
@@ -543,6 +611,20 @@ V.clients = function (view, parts) {
   };
   if ($('#addC')) $('#addC').onclick = () => clientForm();
   $('#bulkC').onclick = () => bulkWhatsApp(Array.from(sel));
+  if ($('#delSel')) $('#delSel').onclick = async () => {
+    if (!can('del')) return toast('لا تملك صلاحية الحذف', 'err');
+    const ids = Array.from(sel).filter(id => clientById(id));
+    if (!ids.length) return toast('حدد عملاء أولاً (الخانات بجانب الأسماء)', 'err');
+    const withInv = ids.filter(id => invoicesOf(id).length).length;
+    const ok = await confirmBox('سيتم حذف <b>' + ids.length + ' عميل</b> نهائياً' +
+      (withInv ? ' — و' + withInv + ' منهم لديهم فواتير ستبقى محفوظة في سجلات الفواتير والخزنة' : '') +
+      '. هل تريد المتابعة؟', { ok: 'حذف المحدد' });
+    if (!ok) return;
+    D.clients = D.clients.filter(c => !sel.has(c.id));
+    sel.clear();
+    save(); draw();
+    toast('تم حذف ' + ids.length + ' عميل', 'ok');
+  };
 
   draw();
 };
@@ -1409,7 +1491,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
