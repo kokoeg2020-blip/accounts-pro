@@ -801,10 +801,12 @@ V.invoices = function (view, parts) {
         '<button class="icon-btn" data-pr="' + i.id + '" type="button" title="طباعة">' + ICONS.print + '</button>' +
         (can('edit') ? '<button class="icon-btn" data-ed="' + i.id + '" type="button" title="تعديل">' + ICONS.edit + '</button>' : '') +
         (can('del') ? '<button class="icon-btn" data-del="' + i.id + '" type="button" title="حذف">' + ICONS.trash + '</button>' : '') +
+        '<button class="icon-btn wa" data-wa="' + i.id + '" type="button" title="إرسال الفاتورة على واتساب">' + ICONS.whatsapp + '</button>' +
         '</div></div>';
     }).join('');
 
     list.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => go('#/print/' + b.dataset.pr));
+    list.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => sendInvoiceWhatsApp(b.dataset.wa));
     list.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => invoiceForm(b.dataset.ed, draw));
     list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delInvoice(b.dataset.del, draw));
   }
@@ -1016,6 +1018,83 @@ function invoiceForm(id, after) {
     }
   });
   return m;
+}
+
+/* ---------------- إرسال الفاتورة على واتساب ---------------- */
+function invoiceWaText(inv) {
+  const co = D.settings.company || {};
+  const c = clientById(inv.clientId);
+  const L = [];
+  L.push('فاتورة ' + (inv.no || ''));
+  if (c) L.push('العميل: ' + c.name);
+  L.push('التاريخ: ' + fd(inv.date));
+  L.push('الإجمالي: ' + fm(inv.total) + ' ' + CURRENCY);
+  if (N(inv.disc)) L.push('الخصم: ' + fm(inv.disc) + ' ' + CURRENCY);
+  L.push('المدفوع نقدي: ' + fm(inv.cash) + ' ' + CURRENCY);
+  L.push('المدفوع كاش: ' + fm(inv.wallet) + ' ' + CURRENCY);
+  L.push('المتبقي: ' + fm(invRem(inv)) + ' ' + CURRENCY);
+  L.push('');
+  L.push(co.name || 'شركتي للتجارة');
+  if (co.phone) L.push('هاتف: ' + co.phone);
+  if (co.addr) L.push(co.addr);
+  return L.join('\n');
+}
+
+function sendInvoiceWhatsApp(id) {
+  const inv = D.invoices.find(x => x.id === id);
+  if (!inv) return;
+  const c = clientById(inv.clientId);
+  const phone = c ? (c.wa || c.phone) : '';
+  const text = invoiceWaText(inv);
+  if (!phone) {
+    modal({
+      title: 'لا يوجد رقم واتساب',
+      center: true,
+      body: '<p style="margin:4px 0 10px;font-size:14.5px">' +
+        (c ? 'العميل <b>' + esc(c.name) + '</b> ليس له رقم هاتف أو واتساب مسجّل.'
+           : 'عميل هذه الفاتورة غير موجود في قائمة العملاء.') +
+        '</p><div class="note">أضف رقم الواتساب في بطاقة العميل ثم أعد المحاولة.</div>',
+      footer: (c ? '<button class="btn ghost" data-copy type="button">نسخ نص الفاتورة</button>' +
+        '<button class="btn primary" data-edit type="button">فتح بطاقة العميل</button>'
+        : '<button class="btn ghost" data-copy type="button">نسخ نص الفاتورة</button><button class="btn primary" data-x3 type="button">إغلاق</button>'),
+      onOpen: (el, close) => {
+        const cp = el.querySelector('[data-copy]');
+        if (cp) cp.onclick = () => copyText(text);
+        const ed = el.querySelector('[data-edit]');
+        if (ed) ed.onclick = () => { close(); clientForm(c.id); };
+        const x3 = el.querySelector('[data-x3]');
+        if (x3) x3.onclick = close;
+      }
+    });
+    return;
+  }
+  const url = waLink(phone, text);
+  const w = window.open(url, '_blank');
+  if (!w) {
+    modal({
+      title: 'فتح واتساب',
+      center: true,
+      body: '<p class="note" style="margin:4px 0 10px">المتصفح منع الفتح التلقائي. اضغط الزر لفتح واتساب مع نص الفاتورة.</p>',
+      footer: '<a class="btn g" target="_blank" rel="noopener" href="' + url + '">فتح واتساب</a>'
+    });
+    return;
+  }
+  toast('تم تجهيز رسالة الفاتورة على واتساب', 'ok');
+}
+
+function copyText(txt) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast('تم نسخ نص الفاتورة', 'ok'), () => toast('تعذر النسخ', 'err'));
+      return;
+    }
+  } catch (e) { /* تجاهل */ }
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('تم نسخ نص الفاتورة', 'ok'); } catch (e) { toast('تعذر النسخ', 'err'); }
+  ta.remove();
 }
 
 async function delInvoice(id, cb) {
@@ -1491,7 +1570,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
