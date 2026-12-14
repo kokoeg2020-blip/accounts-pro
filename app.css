@@ -328,3 +328,7 @@ html[data-theme="dark"] .linkish{color:var(--acc2)}
 .badge{white-space:nowrap}
 .diffbox .note{font-weight:600;display:inline-block;margin-top:2px}
 .tbl-wrap td button.icon-btn{width:32px;height:32px}
+
+/* زر واتساب في صف الفاتورة */
+.icon-btn.wa{color:#128c7e;border-color:#128c7e44;background:#128c7e14}
+html[data-theme="dark"] .icon-btn.wa{color:#3ddc84;border-color:#3ddc8444;background:#3ddc8414}
