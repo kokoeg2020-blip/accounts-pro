@@ -347,3 +347,11 @@ html[data-theme="dark"] .icon-btn.wa{color:#3ddc84;border-color:#3ddc8444;backgr
 .chip.cash .cv,.chip.wallet .cv,.chip.disc .cv{color:inherit}
 .chip.has{background:var(--card);border-color:currentColor}
 .chip[disabled]{opacity:.5;pointer-events:none}
+
+/* صندوق المستحق داخل نافذة إدخال المبلغ */
+.duebox{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin-top:10px}
+.duerow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;font-weight:700;color:var(--mut)}
+.duerow b{font-size:15px;font-weight:800;color:var(--txt);white-space:nowrap}
+.duerow.after b{color:var(--ok)}
+.duerow.over b{color:var(--bad)}
+.duerow[hidden]{display:none}
