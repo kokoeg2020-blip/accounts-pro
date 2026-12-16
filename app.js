@@ -1064,7 +1064,11 @@ function amountDialog(opts) {
         '<input data-amt="1" id="amVal_' + rndTag() + '" name="amt_' + rndTag() + '" type="text" inputmode="decimal" ' +
         'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" ' +
         'value="" placeholder="0" style="font-size:20px;text-align:center;font-weight:700">' +
-        '<div class="note" id="amHint" style="margin-top:8px;text-align:center"></div>',
+        '<div class="duebox">' +
+          '<div class="duerow"><span>المستحق على الفاتورة</span><b>' + fm(N(opts.due)) + ' ' + CURRENCY + '</b></div>' +
+          '<div class="duerow after" id="amAfter" hidden><span>المتبقي بعد هذا المبلغ</span><b id="amAfterVal">—</b></div>' +
+        '</div>' +
+        '<div class="note" id="amHint" style="margin-top:6px;text-align:center"></div>',
       footer: '<button class="btn ghost" data-c type="button">إلغاء</button><button class="btn primary" data-s type="button">تسجيل</button>',
       onOpen: (el, close) => {
         const inp = el.querySelector('[data-amt]');
@@ -1073,10 +1077,17 @@ function amountDialog(opts) {
           if (opts.allowAdd) {
             el.querySelectorAll('#amMode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
           }
-          const v = N(inp.value);
-          if (!inp.value.trim()) { hint.textContent = opts.hint || ''; return; }
-          if (mode === 'add' && opts.allowAdd) hint.innerHTML = 'سيصبح المسجل: <b>' + fm(R2(cur + v)) + ' ' + CURRENCY + '</b>';
-          else hint.innerHTML = 'سيُستبدل المسجل بـ <b>' + fm(v) + ' ' + CURRENCY + '</b>';
+          const raw = inp.value.trim();
+          hint.textContent = opts.hint || '';
+          const row = el.querySelector('#amAfter');
+          if (!raw) { row.hidden = true; return; }
+          const v = N(raw);
+          const eff = (mode === 'add' && opts.allowAdd) ? R2(cur + v) : R2(v);
+          const after = R2(N(opts.due) - (eff - cur));
+          row.hidden = false;
+          row.classList.toggle('over', after < 0);
+          row.firstElementChild.textContent = after < 0 ? 'يتجاوز المستحق بـ' : 'المتبقي بعد هذا المبلغ';
+          el.querySelector('#amAfterVal').textContent = fm(Math.abs(after)) + ' ' + CURRENCY;
         };
         if (opts.allowAdd) {
           el.querySelectorAll('#amMode button').forEach(b => b.onclick = () => { mode = b.dataset.m; paint(); });
@@ -1108,13 +1119,14 @@ async function quickInvoiceAmount(id, field, cb) {
   const cur = N(inv[field]);
   const titles = { cash: 'تحصيل نقدي', wallet: 'تحصيل كاش', disc: 'خصم على الفاتورة' };
   const hints = {
-    cash: 'المبلغ يُضاف إلى التحصيل النقدي المسجل على الفاتورة ويدخل الخزنة فوراً.',
-    wallet: 'المبلغ يُضاف إلى الكاش المسجل على الفاتورة ويدخل رصيد المحفظة فوراً.',
+    cash: 'يُضاف للتحصيل النقدي والخزنة فوراً.',
+    wallet: 'يُضاف للكاش ورصيد المحفظة فوراً.',
     disc: 'الخصم يُخفَّض به المتبقي على الفاتورة.'
   };
   const res = await amountDialog({
     title: titles[field],
     current: cur,
+    due: invRem(inv),
     mode: field === 'disc' ? 'set' : 'add',
     allowAdd: cur > 0 && field !== 'disc',
     hint: hints[field]
@@ -1683,7 +1695,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
