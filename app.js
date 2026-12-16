@@ -1034,6 +1034,18 @@ function payChip(inv, field, label) {
     '<span class="cl">' + label + '</span><span class="cv">' + (v ? fm(v) : '+') + '</span></button>';
 }
 
+/* حقل مبلغ بلا قائمة اقتراحات المتصفح: اسم ومعرّف عشوائيان في كل فتح + autocomplete=off */
+function rndTag() { return Math.random().toString(36).slice(2, 9); }
+function amtClean(v) {
+  let t = String(v == null ? '' : v)
+    .replace(/[\u0660-\u0669]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[\u06F0-\u06F9]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[^\d.]/g, '');
+  const i = t.indexOf('.');
+  if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+  return t;
+}
+
 function amountDialog(opts) {
   return new Promise(resolve => {
     const cur = N(opts.current);
@@ -1049,11 +1061,13 @@ function amountDialog(opts) {
             '<button type="button" data-m="set" style="flex:1">تعيين المبلغ</button></div>'
           : '') +
         '<label style="margin-top:8px">المبلغ (' + CURRENCY + ')</label>' +
-        '<input id="amVal" inputmode="decimal" value="" placeholder="0" style="font-size:20px;text-align:center;font-weight:700">' +
+        '<input data-amt="1" id="amVal_' + rndTag() + '" name="amt_' + rndTag() + '" type="text" inputmode="decimal" ' +
+        'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" ' +
+        'value="" placeholder="0" style="font-size:20px;text-align:center;font-weight:700">' +
         '<div class="note" id="amHint" style="margin-top:8px;text-align:center"></div>',
       footer: '<button class="btn ghost" data-c type="button">إلغاء</button><button class="btn primary" data-s type="button">تسجيل</button>',
       onOpen: (el, close) => {
-        const inp = el.querySelector('#amVal');
+        const inp = el.querySelector('[data-amt]');
         const hint = el.querySelector('#amHint');
         const paint = () => {
           if (opts.allowAdd) {
@@ -1067,7 +1081,7 @@ function amountDialog(opts) {
         if (opts.allowAdd) {
           el.querySelectorAll('#amMode button').forEach(b => b.onclick = () => { mode = b.dataset.m; paint(); });
         }
-        inp.oninput = paint;
+        inp.oninput = () => { const c = amtClean(inp.value); if (c !== inp.value) inp.value = c; paint(); };
         setTimeout(() => inp.focus(), 90);
         paint();
         const done = () => {
@@ -1669,7 +1683,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
