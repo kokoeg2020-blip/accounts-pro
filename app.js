@@ -797,6 +797,11 @@ V.invoices = function (view, parts) {
         '<span>نقدي ' + fm(i.cash) + '</span><span>كاش ' + fm(i.wallet) + '</span>' +
         (N(i.disc) ? '<span>خصم ' + fm(i.disc) + '</span>' : '') + '</div></div>' +
         '<div class="amt">' + fm(i.total) + '<span class="note" style="font-weight:400"> ' + CURRENCY + '</span></div></div>' +
+        '<div class="payrow">' +
+        payChip(i, 'cash', 'نقدي') +
+        payChip(i, 'wallet', 'كاش') +
+        payChip(i, 'disc', 'خصم') +
+        '</div>' +
         '<div class="actions">' +
         '<button class="icon-btn" data-pr="' + i.id + '" type="button" title="طباعة">' + ICONS.print + '</button>' +
         (can('edit') ? '<button class="icon-btn" data-ed="' + i.id + '" type="button" title="تعديل">' + ICONS.edit + '</button>' : '') +
@@ -807,6 +812,7 @@ V.invoices = function (view, parts) {
 
     list.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => go('#/print/' + b.dataset.pr));
     list.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => sendInvoiceWhatsApp(b.dataset.wa));
+    list.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => quickInvoiceAmount(b.dataset.pay, b.dataset.f, draw));
     list.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => invoiceForm(b.dataset.ed, draw));
     list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delInvoice(b.dataset.del, draw));
   }
@@ -1018,6 +1024,99 @@ function invoiceForm(id, after) {
     }
   });
   return m;
+}
+
+/* ---------------- أزرار التحصيل والخصم السريعة ---------------- */
+function payChip(inv, field, label) {
+  const v = N(inv[field]);
+  return '<button class="chip ' + field + (v ? ' has' : '') + '" type="button" data-pay="' + inv.id + '" data-f="' + field + '"' +
+    (can('edit') ? '' : ' disabled') + ' title="' + label + ' — اضغط للتسجيل">' +
+    '<span class="cl">' + label + '</span><span class="cv">' + (v ? fm(v) : '+') + '</span></button>';
+}
+
+function amountDialog(opts) {
+  return new Promise(resolve => {
+    const cur = N(opts.current);
+    let mode = opts.mode || 'set';
+    const m = modal({
+      title: opts.title,
+      center: true,
+      body:
+        '<div class="count-total" style="margin-bottom:10px"><span>المسجل حالياً</span><span>' + fm(cur) + ' ' + CURRENCY + '</span></div>' +
+        (opts.allowAdd
+          ? '<div class="seg" id="amMode" style="width:100%;margin-bottom:6px">' +
+            '<button type="button" data-m="add" style="flex:1">إضافة للمسجل</button>' +
+            '<button type="button" data-m="set" style="flex:1">تعيين المبلغ</button></div>'
+          : '') +
+        '<label style="margin-top:8px">المبلغ (' + CURRENCY + ')</label>' +
+        '<input id="amVal" inputmode="decimal" value="" placeholder="0" style="font-size:20px;text-align:center;font-weight:700">' +
+        '<div class="note" id="amHint" style="margin-top:8px;text-align:center"></div>',
+      footer: '<button class="btn ghost" data-c type="button">إلغاء</button><button class="btn primary" data-s type="button">تسجيل</button>',
+      onOpen: (el, close) => {
+        const inp = el.querySelector('#amVal');
+        const hint = el.querySelector('#amHint');
+        const paint = () => {
+          if (opts.allowAdd) {
+            el.querySelectorAll('#amMode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+          }
+          const v = N(inp.value);
+          if (!inp.value.trim()) { hint.textContent = opts.hint || ''; return; }
+          if (mode === 'add' && opts.allowAdd) hint.innerHTML = 'سيصبح المسجل: <b>' + fm(R2(cur + v)) + ' ' + CURRENCY + '</b>';
+          else hint.innerHTML = 'سيُستبدل المسجل بـ <b>' + fm(v) + ' ' + CURRENCY + '</b>';
+        };
+        if (opts.allowAdd) {
+          el.querySelectorAll('#amMode button').forEach(b => b.onclick = () => { mode = b.dataset.m; paint(); });
+        }
+        inp.oninput = paint;
+        setTimeout(() => inp.focus(), 90);
+        paint();
+        const done = () => {
+          if (!inp.value.trim()) { toast('اكتب المبلغ', 'err'); return; }
+          const v = R2(N(inp.value));
+          if (v < 0) { toast('المبلغ غير صحيح', 'err'); return; }
+          if (v === 0 && mode !== 'set') { toast('اكتب مبلغاً أكبر من صفر', 'err'); return; }
+          close();
+          resolve({ mode: opts.allowAdd ? mode : 'set', value: v });
+        };
+        el.querySelector('[data-s]').onclick = done;
+        el.querySelector('[data-c]').onclick = () => { close(); resolve(null); };
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } };
+      }
+    });
+    m.mask.addEventListener('click', e => { if (e.target === m.mask) resolve(null); });
+  });
+}
+
+async function quickInvoiceAmount(id, field, cb) {
+  if (!can('edit')) return toast('لا تملك صلاحية التعديل', 'err');
+  const inv = D.invoices.find(x => x.id === id);
+  if (!inv) return;
+  const cur = N(inv[field]);
+  const titles = { cash: 'تحصيل نقدي', wallet: 'تحصيل كاش', disc: 'خصم على الفاتورة' };
+  const hints = {
+    cash: 'المبلغ يُضاف إلى التحصيل النقدي المسجل على الفاتورة ويدخل الخزنة فوراً.',
+    wallet: 'المبلغ يُضاف إلى الكاش المسجل على الفاتورة ويدخل رصيد المحفظة فوراً.',
+    disc: 'الخصم يُخفَّض به المتبقي على الفاتورة.'
+  };
+  const res = await amountDialog({
+    title: titles[field],
+    current: cur,
+    mode: field === 'disc' ? 'set' : 'add',
+    allowAdd: cur > 0 && field !== 'disc',
+    hint: hints[field]
+  });
+  if (!res) return;
+  const next = res.mode === 'add' ? R2(cur + res.value) : R2(res.value);
+  const old = N(inv[field]);
+  inv[field] = next;
+  const rem = invRem(inv);
+  if (rem < 0) {
+    const ok = await confirmBox('المدفوع + الخصم أكبر من إجمالي الفاتورة (المتبقي ' + fm(rem) + ' ' + CURRENCY + '). هل تريد الحفظ على أي حال؟', { ok: 'حفظ' });
+    if (!ok) { inv[field] = old; return; }
+  }
+  save();
+  if (cb) cb(); else route();
+  toast((field === 'disc' ? 'تم تسجيل الخصم: ' : 'تم تسجيل ' + (field === 'cash' ? 'التحصيل النقدي: ' : 'الكاش: ')) + fm(next) + ' ' + CURRENCY, 'ok');
 }
 
 /* ---------------- إرسال الفاتورة على واتساب ---------------- */
@@ -1570,7 +1669,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
