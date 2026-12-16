@@ -332,3 +332,18 @@ html[data-theme="dark"] .linkish{color:var(--acc2)}
 /* زر واتساب في صف الفاتورة */
 .icon-btn.wa{color:#128c7e;border-color:#128c7e44;background:#128c7e14}
 html[data-theme="dark"] .icon-btn.wa{color:#3ddc84;border-color:#3ddc8444;background:#3ddc8414}
+
+/* أزرار التحصيل والخصم السريعة في صف الفاتورة */
+.payrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:100%}
+.chip{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;min-height:34px;font-family:inherit;font-size:12.5px;font-weight:700;
+  color:var(--mut);cursor:pointer;transition:transform .08s,border-color .15s
+}
+.chip:active{transform:scale(.97)}
+.chip .cv{font-weight:800;font-size:13.5px}
+.chip.cash{color:var(--ok)} .chip.wallet{color:var(--info)} .chip.disc{color:var(--warn)}
+.chip.cash .cv,.chip.wallet .cv,.chip.disc .cv{color:inherit}
+.chip.has{background:var(--card);border-color:currentColor}
+.chip[disabled]{opacity:.5;pointer-events:none}
