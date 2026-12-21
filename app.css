@@ -355,3 +355,11 @@ html[data-theme="dark"] .icon-btn.wa{color:#3ddc84;border-color:#3ddc8444;backgr
 .duerow.after b{color:var(--ok)}
 .duerow.over b{color:var(--bad)}
 .duerow[hidden]{display:none}
+
+/* ---------- المديونيات ---------- */
+.hero .lbl{word-break:break-word}
+.print-sheet h3{color:var(--p)}
+@media (max-width:480px){
+  .bottom-nav a{font-size:9.5px;padding:6px 1px 5px}
+  .bottom-nav a svg{width:19px;height:19px}
+}
