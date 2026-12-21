@@ -1709,7 +1709,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
@@ -2846,7 +2846,7 @@ function debtStatement(view, id) {
         '<div class="nm"><span class="badge ' + b[1] + '">' + b[0] + '</span> ' + esc(x.label) + '</div>' +
         '<div class="meta"><span>' + fd(x.date) + '</span><span>الرصيد بعدها: ' + fm(Math.abs(x.run)) + ' ' + (x.run > 0 ? 'مدين' : x.run < 0 ? 'دائن' : '') + '</span></div>' +
         '</div>' +
-        '<div class="amt ' + (isDebit ? 'neg' : 'pos') + '">' + (isDebit ? '+ ' : '− ') + fm(isDebit ? x.debit : x.credit) + '</div>' +
+        '<div class="amt ' + (isDebit ? 'neg' : 'pos') + '" dir="ltr">' + (isDebit ? '+ ' : '− ') + fm(isDebit ? x.debit : x.credit) + '</div>' +
         '</div>' +
         '<div class="actions">' +
         (can('edit') ? '<button class="icon-btn" data-led-ed="' + x.key + '" type="button" title="تعديل">' + ICONS.edit + '</button>' : '') +
