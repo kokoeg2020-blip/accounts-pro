@@ -8,7 +8,7 @@ const SESS = 'accountspro.sess';
 const DEN = [200, 100, 50, 20, 10, 5, 1];
 const CURRENCY = 'ج.م';
 const DEFAULT_EXP = ['إيجار', 'مرتبات', 'كهرباء وماء', 'نقل ومواصلات', 'مشتريات', 'صيانة', 'أخرى'];
-const ALL_SCREENS = ['clients', 'invoices', 'treasury', 'counter', 'expenses', 'settings'];
+const ALL_SCREENS = ['invoices', 'debts', 'clients', 'treasury', 'counter', 'expenses', 'settings'];
 
 const IC = {
   clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13A4 4 0 0 1 19 7a4 4 0 0 1-3 3.87"/></svg>',
@@ -17,6 +17,7 @@ const IC = {
   counter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>',
   expenses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13a3 3 0 0 1 3 3v1"/><path d="M3 7v10a2 2 0 0 0 2 2h14"/><path d="M21 13H9a2 2 0 0 0 0 4h12z"/><path d="M6 3v4"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg>',
+  debts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h13a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4z"/><path d="M4 3a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h13"/><path d="M8 11h7M8 15h4"/></svg>',
   logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><rect x="5" y="12" width="3" height="6" rx="1"/><rect x="10.5" y="8" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="14" rx="1"/></svg>'
 };
 
@@ -196,7 +197,7 @@ const can = what => {
 const canSee = screen => !!CU && (CU.role === 'admin' || permsOf(CU).screens.includes(screen));
 
 function firstAllowed() {
-  const order = ['invoices', 'clients', 'treasury', 'counter', 'expenses', 'settings'];
+  const order = ['invoices', 'debts', 'clients', 'treasury', 'counter', 'expenses', 'settings'];
   return order.find(s => canSee(s)) || 'invoices';
 }
 
@@ -372,6 +373,7 @@ function periodLabel() {
 /* ------------------------- التنقل ------------------------- */
 const NAV = [
   { id: 'invoices', label: 'الفواتير', icon: IC.invoices },
+  { id: 'debts', label: 'المديونيات', icon: IC.debts },
   { id: 'clients', label: 'العملاء', icon: IC.clients },
   { id: 'treasury', label: 'الخزنة', icon: IC.treasury },
   { id: 'counter', label: 'سجل العد', icon: IC.counter },
@@ -426,7 +428,9 @@ function route() {
   $('#side').classList.remove('open');
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === scr));
   if (!scr) { go('#/' + firstAllowed()); return; }
-  const guard = { invoices: 'invoices', clients: 'clients', treasury: 'treasury', counter: 'counter', expenses: 'expenses', settings: 'settings', print: 'invoices' }[scr];
+  let guard = { invoices: 'invoices', debts: 'debts', clients: 'clients', treasury: 'treasury', counter: 'counter', expenses: 'expenses', settings: 'settings', print: 'invoices' }[scr];
+  if (scr === 'print' && parts[1] === 'debt') guard = 'debts';
+  if (scr === 'print' && parts[1] === 'debts') guard = 'debts';
   if (guard && !canSee(guard)) {
     setTitle('غير مصرح');
     view.innerHTML = '<div class="card"><div class="empty"><span class="big">🔒</span>لا تملك صلاحية الوصول لهذه الشاشة</div></div>';
@@ -435,6 +439,7 @@ function route() {
   try {
     if (scr === 'clients') return V.clients(view, parts);
     if (scr === 'invoices') return V.invoices(view, parts);
+    if (scr === 'debts') return V.debts(view, parts);
     if (scr === 'print') return V.print(view, parts);
     if (scr === 'treasury') return V.treasury(view, parts);
     if (scr === 'counter') return V.counter(view, parts);
@@ -521,7 +526,7 @@ const invItemsTotal = i => (i.items || []).reduce((a, it) => a + N(it.qty) * N(i
 const clientById = id => D.clients.find(c => c.id === id);
 const clientName = id => { const c = clientById(id); return c ? c.name : '⚠ عميل محذوف'; };
 const invoicesOf = id => D.invoices.filter(i => i.clientId === id);
-const clientDebt = id => invoicesOf(id).reduce((a, i) => a + Math.max(0, invRem(i)), 0);
+const clientDebt = id => Math.max(0, clientBalance(id));
 const clientSales = id => invoicesOf(id).reduce((a, i) => a + N(i.total), 0);
 
 function clientLabel(c) {
@@ -1234,6 +1239,8 @@ async function delInvoice(id, cb) {
 
 /* ---------------- معاينة وطباعة ---------------- */
 V.print = function (view, parts) {
+  if (parts[1] === 'debts') return printDebtsList(view);
+  if (parts[1] === 'debt') return printClientStatement(view, parts[2]);
   const inv = D.invoices.find(x => x.id === parts[1]);
   setTitle('طباعة الفاتورة');
   if (!inv) { view.innerHTML = '<div class="card"><div class="empty">الفاتورة غير موجودة</div></div>'; return; }
@@ -1628,7 +1635,8 @@ V.expenses = function (view, parts) {
     }
     list.innerHTML = arr.map(e =>
       '<div class="item"><div class="crow"><div class="grow"><div class="nm">' + esc(e.type || 'مصروف') +
-      ' <span class="badge">' + ((e.payFrom || 'cash') === 'cash' ? 'من الدرج' : 'من المحفظة') + '</span></div>' +
+      ' <span class="badge">' + ((e.payFrom || 'cash') === 'cash' ? 'من الدرج' : 'من المحفظة') + '</span>' +
+      (e.clientId ? ' <span class="badge bad">على حساب ' + esc(clientName(e.clientId)) + '</span>' : '') + '</div>' +
       '<div class="meta"><span>' + fd(e.date) + '</span>' + (e.note ? '<span>' + esc(e.note) + '</span>' : '') + '</div></div>' +
       '<div class="amt neg">− ' + fm(e.amount) + '</div></div>' +
       '<div class="actions">' +
@@ -1667,6 +1675,11 @@ function expenseForm(id, cb) {
       '<div class="field-row"><div><label>التاريخ</label><input type="date" id="exDate" value="' + esc(e ? e.date : today()) + '"></div>' +
       '<div><label>طريقة الدفع</label><select id="exPay"><option value="cash"' + (e && e.payFrom === 'wallet' ? '' : ' selected') + '>نقدي من الدرج</option>' +
       '<option value="wallet"' + (e && e.payFrom === 'wallet' ? ' selected' : '') + '>من المحفظة (كاش)</option></select></div></div>' +
+      '<label>على حساب عميل (اختياري)</label><select id="exClient"><option value="">— بدون —</option>' +
+      D.clients.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'))
+        .map(c => '<option value="' + c.id + '"' + (e && e.clientId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+      '</select>' +
+      '<div class="note" style="margin-top:-4px">اختر عميلاً إذا كان المصروف على حسابه (يُضاف إلى مديونيته ويظهر في كشف حسابه).</div>' +
       '<label>ملاحظات إضافية</label><input id="exNote" value="' + esc(e ? (e.desc || '') : '') + '" placeholder="اختياري">',
     footer: '<button class="btn ghost" data-c type="button">إلغاء</button><button class="btn primary" data-s type="button">حفظ</button>',
     onOpen: (el, close) => {
@@ -1682,6 +1695,7 @@ function expenseForm(id, cb) {
           amount: R2(amount),
           payFrom: el.querySelector('#exPay').value,
           note: note,
+          clientId: el.querySelector('#exClient').value || '',
           desc: el.querySelector('#exNote').value.trim()
         };
         if (e) Object.assign(e, data);
@@ -1695,7 +1709,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
@@ -2596,6 +2610,470 @@ async function parseXlsx(buf) {
     rows.push(cells);
   });
   return rows.filter(r => r.some(x => String(x || '').trim() !== ''));
+}
+/* =====================================================================
+   المديونيات — كشف حساب العملاء (مدين / دائن)
+   كل الحركات مشتقة من الفواتير والمصروفات المرتبطة بالعميل — لا حساب مزدوج
+   ===================================================================== */
+
+/* دفتر حركة العميل: فاتورة (مدين) ثم خصم/تحصيل نقدي/كاش (دائن) والمصروفات على حسابه (مدين) */
+function clientLedger(id) {
+  const rows = [];
+  invoicesOf(id).forEach(i => {
+    const no = i.no || '';
+    rows.push({ key: 'inv:' + i.id, kind: 'invoice', date: i.date, label: 'فاتورة ' + no, debit: N(i.total), credit: 0, invId: i.id, seq: 0 });
+    if (N(i.disc)) rows.push({ key: 'inv:' + i.id + ':disc', kind: 'disc', date: i.date, label: 'خصم على الفاتورة ' + no, debit: 0, credit: N(i.disc), invId: i.id, field: 'disc', seq: 1 });
+    if (N(i.cash)) rows.push({ key: 'inv:' + i.id + ':cash', kind: 'cash', date: i.date, label: 'تحصيل نقدي — ' + no, debit: 0, credit: N(i.cash), invId: i.id, field: 'cash', seq: 2 });
+    if (N(i.wallet)) rows.push({ key: 'inv:' + i.id + ':wallet', kind: 'wallet', date: i.date, label: 'تحصيل كاش — ' + no, debit: 0, credit: N(i.wallet), invId: i.id, field: 'wallet', seq: 3 });
+  });
+  D.expenses.filter(e => e.clientId === id).forEach(e => {
+    rows.push({
+      key: 'exp:' + e.id, kind: 'expense', date: e.date,
+      label: 'على حساب العميل — ' + (e.type || 'مصروف') + (e.note ? ': ' + e.note : ''),
+      debit: N(e.amount), credit: 0, expId: e.id, seq: 0
+    });
+  });
+  return rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.seq - b.seq || String(a.key).localeCompare(String(b.key)));
+}
+
+/* الرصيد بإشارة: موجب = مدين (عليه)، سالب = دائن (له) */
+function clientBalance(id) {
+  return R2(clientLedger(id).reduce((a, r) => a + N(r.debit) - N(r.credit), 0));
+}
+
+function ledgerWithBalance(id) {
+  let run = 0;
+  return clientLedger(id).map(r => {
+    run = R2(run + N(r.debit) - N(r.credit));
+    return Object.assign({}, r, { run });
+  });
+}
+
+function clientLastMove(id) {
+  const l = clientLedger(id);
+  return l.length ? l[l.length - 1].date : '';
+}
+
+function debtTotals() {
+  let debit = 0, credit = 0, dcount = 0, ccount = 0;
+  D.clients.forEach(c => {
+    const b = clientBalance(c.id);
+    if (b > 0) { debit += b; dcount++; }
+    else if (b < 0) { credit -= b; ccount++; }
+  });
+  return { debit: R2(debit), credit: R2(credit), net: R2(debit - credit), dcount, ccount };
+}
+
+const LEDGER_BADGE = {
+  invoice: ['فاتورة', 'acc'], disc: ['خصم', 'warn'], cash: ['تحصيل نقدي', 'ok'],
+  wallet: ['كاش', 'ok'], expense: ['على الحساب', 'bad']
+};
+
+function reminderText(c, bal) {
+  const co = D.settings.company || {};
+  const L = ['أهلاً ' + (c.name || '') + '،', 'تذكير بسيط بحسابكم: المتبقي ' + fm(bal) + ' ' + CURRENCY + '.', 'شكراً لتعاملكم معنا.'];
+  if (co.name) L.push(co.name);
+  if (co.phone) L.push(co.phone);
+  return L.join('\n');
+}
+
+/* ---------------- شاشة المديونيات ---------------- */
+V.debts = function (view, parts) {
+  if (parts && parts[1]) return debtStatement(view, parts[1]);
+  setTitle('المديونيات');
+  let q = '', side = 'all';
+
+  view.innerHTML =
+    '<div class="hero"><div class="ic">' + IC.debts + '</div><div style="min-width:0">' +
+    '<div class="lbl">إجمالي المديونيات عند العملاء</div>' +
+    '<div class="big" id="dTot">—</div>' +
+    '<div class="lbl" id="dSub"></div></div></div>' +
+    '<div class="card">' +
+    '<div class="card-h"><h2>حركة الفترة</h2><span class="badge acc" id="dLbl"></span></div>' +
+    periodUI('db') +
+    '<div class="kpis" id="dKpi"></div>' +
+    '</div>' +
+    '<div class="card">' +
+    '<div class="card-h"><h2>أرصدة العملاء</h2><span class="badge acc" id="dCnt"></span></div>' +
+    '<div class="seg" id="dSeg" style="margin-bottom:10px">' +
+    '<button type="button" data-s="all" class="on">الكل</button>' +
+    '<button type="button" data-s="debit">مدين</button>' +
+    '<button type="button" data-s="credit">دائن</button></div>' +
+    '<div class="searchbox"><span class="si">' + ICONS.search + '</span><input id="dq" placeholder="بحث بالاسم أو الهاتف..." autocomplete="off"></div>' +
+    '<div class="row" style="margin-top:10px">' +
+    '<button class="btn ghost" id="dPrint" type="button">' + ICONS.print + ' طباعة قائمة المديونيات</button>' +
+    '</div>' +
+    '<div class="note" style="margin-top:8px">الأرصدة المعروضة هي المستحق الحالي لكل عميل — فلتر الفترة يخص حركة الفترة فقط.</div>' +
+    '</div>' +
+    '<div class="list" id="dList"></div>';
+
+  function draw() {
+    const tt = debtTotals();
+    $('#dTot').textContent = fm(tt.debit) + ' ' + CURRENCY;
+    $('#dSub').textContent = 'دائنون: ' + fm(tt.credit) + ' ' + CURRENCY + ' · الصافي: ' + fm(tt.net) + ' ' + CURRENCY;
+    $('#dCnt').textContent = tt.dcount + ' مدين · ' + tt.ccount + ' دائن';
+    $('#dLbl').textContent = periodLabel();
+
+    const r = range();
+    let newDebt = 0, collected = 0, discs = 0;
+    D.clients.forEach(c => {
+      clientLedger(c.id).forEach(x => {
+        if (!inR(x.date, r)) return;
+        if (x.kind === 'invoice' || x.kind === 'expense') newDebt += N(x.debit);
+        if (x.kind === 'cash' || x.kind === 'wallet') collected += N(x.credit);
+        if (x.kind === 'disc') discs += N(x.credit);
+      });
+    });
+    $('#dKpi').innerHTML =
+      '<div class="kpi r"><span>مديونية جديدة</span><b>' + fm(newDebt) + '</b><span class="sub">فواتير ومصروفات على الحساب</span></div>' +
+      '<div class="kpi g"><span>تحصيل خلال الفترة</span><b>' + fm(collected) + '</b><span class="sub">نقدي + كاش</span></div>' +
+      '<div class="kpi b"><span>خصومات</span><b>' + fm(discs) + '</b></div>' +
+      '<div class="kpi"><span>صافي حركة الفترة</span><b>' + fm(R2(newDebt - collected - discs)) + '</b><span class="sub">جديد − تحصيل − خصم</span></div>';
+
+    const t = normAr(q);
+    const arr = D.clients
+      .map(c => ({ c, bal: clientBalance(c.id), inv: invoicesOf(c.id).length }))
+      .filter(x => x.bal !== 0)
+      .filter(x => side === 'all' || (side === 'debit' ? x.bal > 0 : x.bal < 0))
+      .filter(x => !t || normAr(x.c.name + ' ' + x.c.phone + ' ' + x.c.wa + ' ' + x.c.addr).includes(t))
+      .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+
+    const list = $('#dList');
+    if (!arr.length) {
+      list.innerHTML = '<div class="card"><div class="empty"><span class="big">✓</span>' +
+        (D.clients.length ? (side === 'credit' ? 'لا يوجد عملاء دائنون' : side === 'debit' ? 'لا يوجد عملاء مدينون' : 'كل الحسابات مسددة — لا مديونيات') : 'لا يوجد عملاء بعد') +
+        '</div></div>';
+      return;
+    }
+    list.innerHTML = arr.map(({ c, bal, inv }) => {
+      const debit = bal > 0;
+      const last = clientLastMove(c.id);
+      const phone = c.wa || c.phone;
+      return '<div class="item" data-id="' + c.id + '">' +
+        '<div class="crow">' +
+        '<div class="av">' + esc(String(c.name || '؟').trim().charAt(0)) + '</div>' +
+        '<div class="grow">' +
+        '<div class="nm">' + esc(c.name) + ' <span class="badge ' + (debit ? 'bad' : 'ok') + '">' + (debit ? 'مدين' : 'دائن') + '</span></div>' +
+        '<div class="meta">' +
+        (c.phone ? '<span>' + esc(c.phone) + '</span>' : '') +
+        '<span>' + inv + ' فاتورة</span>' +
+        (last ? '<span>آخر حركة ' + fd(last) + '</span>' : '') +
+        '</div></div>' +
+        '<div class="amt ' + (debit ? 'neg' : 'pos') + '">' + fm(Math.abs(bal)) + '</div>' +
+        '</div>' +
+        '<div class="actions">' +
+        (debit && can('edit') ? '<button class="btn sm primary" data-collect="' + c.id + '" type="button">تحصيل</button>' : '') +
+        '<button class="btn sm ghost" data-st="' + c.id + '" type="button">كشف الحساب</button>' +
+        (phone ? '<a class="icon-btn wa" target="_blank" rel="noopener" href="' + waLink(phone, reminderText(c, Math.abs(bal))) + '" title="تذكير واتساب">' + ICONS.whatsapp + '</a>' : '') +
+        '<button class="icon-btn" data-pr="' + c.id + '" type="button" title="طباعة كشف الحساب">' + ICONS.print + '</button>' +
+        '</div></div>';
+    }).join('');
+
+    list.querySelectorAll('[data-collect]').forEach(b => b.onclick = () => collectClient(b.dataset.collect, draw));
+    list.querySelectorAll('[data-st]').forEach(b => b.onclick = () => go('#/debts/' + b.dataset.st));
+    list.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => go('#/print/debt/' + b.dataset.pr));
+  }
+
+  $('#dq').oninput = e => { q = e.target.value; draw(); };
+  $('#dSeg').querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    side = b.dataset.s;
+    $('#dSeg').querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+    draw();
+  });
+  $('#dPrint').onclick = () => go('#/print/debts');
+  wirePeriod('db', draw);
+  draw();
+};
+
+/* ---------------- كشف حساب عميل ---------------- */
+function debtStatement(view, id) {
+  const c = clientById(id);
+  setTitle('كشف حساب');
+  if (!c) {
+    view.innerHTML = '<div class="card"><div class="empty"><span class="big">⚠</span>العميل غير موجود</div>' +
+      '<button class="btn ghost block" type="button" onclick="location.hash=\'#/debts\'">↩ رجوع للمديونيات</button></div>';
+    return;
+  }
+
+  view.innerHTML =
+    '<div class="row no-print" style="margin-bottom:10px">' +
+    '<button class="btn ghost" id="dbk" type="button">↩ رجوع</button>' +
+    (can('edit') ? '<button class="btn primary" id="dcol" type="button">تحصيل</button>' : '') +
+    '<button class="btn ghost" id="dpr" type="button">' + ICONS.print + ' طباعة</button>' +
+    (can('edit') ? '<button class="btn ghost" id="ded" type="button">' + ICONS.edit + ' تعديل</button>' : '') +
+    '</div>' +
+    '<div class="hero"><div class="ic">' + IC.clients + '</div><div style="min-width:0">' +
+    '<div class="lbl">' + esc(c.name) + '</div>' +
+    '<div class="big" id="dbBig">—</div>' +
+    '<div class="lbl" id="dbSub"></div></div></div>' +
+    '<div class="card"><div class="card-h"><h2>ملخص الحساب</h2><span class="badge acc" id="dbLbl"></span></div>' +
+    periodUI('db2') +
+    '<div class="kpis" id="dbKpi"></div></div>' +
+    '<div class="card"><div class="card-h"><h2>حركة الحساب</h2><span class="note" id="dbCnt"></span></div>' +
+    '<div class="list" id="dbList"></div></div>';
+
+  function draw() {
+    const all = ledgerWithBalance(id);
+    const bal = clientBalance(id);
+    $('#dbBig').textContent = fm(Math.abs(bal)) + ' ' + CURRENCY;
+    $('#dbSub').textContent = (bal > 0 ? 'مدين — مطلوب من العميل' : bal < 0 ? 'دائن — له رصيد عندنا' : 'الحساب مسدد بالكامل') +
+      ([c.phone, c.addr].filter(Boolean).length ? ' · ' + [c.phone, c.addr].filter(Boolean).join(' · ') : '');
+    $('#dbLbl').textContent = periodLabel();
+
+    const r = range();
+    const inP = all.filter(x => inR(x.date, r));
+    const sumD = k => inP.filter(x => x.kind === k).reduce((a, x) => a + N(x.debit) + N(x.credit), 0);
+    $('#dbKpi').innerHTML =
+      '<div class="kpi b"><span>إجمالي الفواتير</span><b>' + fm(sumD('invoice')) + '</b></div>' +
+      '<div class="kpi r"><span>على الحساب (مصروفات)</span><b>' + fm(sumD('expense')) + '</b></div>' +
+      '<div class="kpi g"><span>المحصل</span><b>' + fm(R2(sumD('cash') + sumD('wallet'))) + '</b><span class="sub">نقدي + كاش</span></div>' +
+      '<div class="kpi"><span>الخصومات</span><b>' + fm(sumD('disc')) + '</b></div>' +
+      '<div class="kpi ' + (bal > 0 ? 'r' : 'g') + '"><span>الرصيد الحالي</span><b>' + fm(Math.abs(bal)) + '</b><span class="sub">' + (bal > 0 ? 'مدين' : bal < 0 ? 'دائن' : 'مسدد') + '</span></div>';
+
+    $('#dbCnt').textContent = inP.length + ' حركة' + (PER.mode === 'all' ? '' : ' في الفترة');
+
+    const list = $('#dbList');
+    if (!inP.length) {
+      list.innerHTML = '<div class="empty">لا توجد حركات على هذا الحساب في الفترة المحددة</div>';
+      return;
+    }
+    list.innerHTML = inP.slice().reverse().map(x => {
+      const b = LEDGER_BADGE[x.kind] || ['حركة', ''];
+      const isDebit = N(x.debit) > 0;
+      return '<div class="item">' +
+        '<div class="crow">' +
+        '<div class="grow">' +
+        '<div class="nm"><span class="badge ' + b[1] + '">' + b[0] + '</span> ' + esc(x.label) + '</div>' +
+        '<div class="meta"><span>' + fd(x.date) + '</span><span>الرصيد بعدها: ' + fm(Math.abs(x.run)) + ' ' + (x.run > 0 ? 'مدين' : x.run < 0 ? 'دائن' : '') + '</span></div>' +
+        '</div>' +
+        '<div class="amt ' + (isDebit ? 'neg' : 'pos') + '">' + (isDebit ? '+ ' : '− ') + fm(isDebit ? x.debit : x.credit) + '</div>' +
+        '</div>' +
+        '<div class="actions">' +
+        (can('edit') ? '<button class="icon-btn" data-led-ed="' + x.key + '" type="button" title="تعديل">' + ICONS.edit + '</button>' : '') +
+        (can('del') ? '<button class="icon-btn" data-led-del="' + x.key + '" type="button" title="حذف">' + ICONS.trash + '</button>' : '') +
+        '</div></div>';
+    }).join('');
+
+    list.querySelectorAll('[data-led-ed]').forEach(b => b.onclick = () => editLedgerRow(b.dataset.ledEd, draw));
+    list.querySelectorAll('[data-led-del]').forEach(b => b.onclick = () => delLedgerRow(b.dataset.ledDel, draw));
+  }
+
+  $('#dbk').onclick = () => go('#/debts');
+  $('#dpr').onclick = () => go('#/print/debt/' + id);
+  $('#ded').onclick = () => clientForm(id);
+  const col = $('#dcol');
+  if (col) col.onclick = () => collectClient(id, draw);
+  wirePeriod('db2', draw);
+  draw();
+}
+
+/* ---------------- تعديل وحذف حركة من الكشف ---------------- */
+function editLedgerRow(key, cb) {
+  const invId = key.startsWith('inv:') ? key.split(':')[1] : '';
+  const field = key.split(':')[2] || '';
+  if (invId && field) return quickInvoiceAmount(invId, field, cb);
+  if (invId) return invoiceForm(invId, cb);
+  if (key.startsWith('exp:')) return expenseForm(key.slice(4), cb);
+}
+
+async function delLedgerRow(key, cb) {
+  if (!can('del')) return toast('لا تملك صلاحية الحذف', 'err');
+  const parts = key.split(':');
+  if (parts[0] === 'inv' && parts[2]) {
+    const inv = D.invoices.find(x => x.id === parts[1]);
+    if (!inv) return;
+    const field = parts[2];
+    const label = field === 'cash' ? 'التحصيل النقدي' : field === 'wallet' ? 'الكاش' : 'الخصم';
+    const ok = await confirmBox('سيتم إلغاء ' + label + ' بمبلغ <b>' + fm(inv[field]) + ' ' + CURRENCY + '</b> من الفاتورة <b>' + esc(inv.no || '') + '</b>. متابعة؟', { ok: 'إلغاء المبلغ' });
+    if (!ok) return;
+    inv[field] = 0;
+    save(); if (cb) cb(); else route();
+    toast('تم إلغاء ' + label, 'ok');
+    return;
+  }
+  if (parts[0] === 'inv') return delInvoice(parts[1], cb);
+  if (parts[0] === 'exp') {
+    const e = D.expenses.find(x => x.id === parts[1]);
+    if (!e) return;
+    const ok = await confirmBox('سيتم حذف المصروف <b>' + esc(e.type || '') + '</b> بقيمة <b>' + fm(e.amount) + ' ' + CURRENCY + '</b>. متابعة؟', { ok: 'حذف' });
+    if (!ok) return;
+    D.expenses = D.expenses.filter(x => x.id !== e.id);
+    save(); if (cb) cb(); else route();
+    toast('تم حذف المصروف', 'ok');
+  }
+}
+
+/* ---------------- تحصيل من العميل ---------------- */
+function collectClient(id, cb) {
+  if (!can('edit')) return toast('لا تملك صلاحية التعديل', 'err');
+  const c = clientById(id);
+  if (!c) return;
+  const due = clientBalance(id);
+  if (due <= 0) return toast('لا يوجد مستحق على هذا العميل', 'err');
+  let mode = 'cash';
+  modal({
+    title: 'تحصيل من ' + c.name,
+    center: true,
+    body:
+      '<div class="duebox">' +
+      '<div class="duerow"><span>المستحق على العميل</span><b>' + fm(due) + ' ' + CURRENCY + '</b></div>' +
+      '<div class="duerow after" id="clAfter" hidden><span>المتبقي بعد هذا المبلغ</span><b id="clAfterVal">—</b></div>' +
+      '</div>' +
+      '<div class="seg" id="clMode" style="width:100%;margin:10px 0 6px">' +
+      '<button type="button" data-m="cash" class="on" style="flex:1">تحصيل نقدي</button>' +
+      '<button type="button" data-m="wallet" style="flex:1">كاش (محفظة)</button></div>' +
+      '<label>المبلغ (' + CURRENCY + ')</label>' +
+      '<input data-amt="1" id="clVal_' + rndTag() + '" name="clv_' + rndTag() + '" type="text" inputmode="decimal" ' +
+      'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" ' +
+      'value="" placeholder="0" style="font-size:20px;text-align:center;font-weight:700">' +
+      '<div class="note" id="clHint" style="margin-top:6px;text-align:center">يُوزَّع المبلغ على أقدم الفواتير غير المسددة ويدخل الخزنة فوراً.</div>',
+    footer: '<button class="btn ghost" data-c type="button">إلغاء</button><button class="btn primary" data-s type="button">تحصيل</button>',
+    onOpen: (el, close) => {
+      const inp = el.querySelector('[data-amt]');
+      const row = el.querySelector('#clAfter');
+      const paint = () => {
+        const raw = inp.value.trim();
+        if (!raw) { row.hidden = true; return; }
+        const after = R2(due - N(raw));
+        row.hidden = false;
+        row.classList.toggle('over', after < 0);
+        row.firstElementChild.textContent = after < 0 ? 'أكثر من المستحق بـ' : 'المتبقي بعد هذا المبلغ';
+        el.querySelector('#clAfterVal').textContent = fm(Math.abs(after)) + ' ' + CURRENCY;
+      };
+      el.querySelectorAll('#clMode button').forEach(b => b.onclick = () => {
+        mode = b.dataset.m;
+        el.querySelectorAll('#clMode button').forEach(x => x.classList.toggle('on', x === b));
+      });
+      inp.oninput = () => { const v = amtClean(inp.value); if (v !== inp.value) inp.value = v; paint(); };
+      setTimeout(() => inp.focus(), 90);
+      const done = async () => {
+        const v = R2(N(inp.value));
+        if (v <= 0) { toast('اكتب المبلغ', 'err'); return; }
+        if (v > due) {
+          const ok = await confirmBox('المبلغ أكبر من المستحق (<b>' + fm(due) + ' ' + CURRENCY + '</b>). سيتم تسجيل <b>' + fm(due) + ' ' + CURRENCY + '</b> فقط. متابعة؟', { ok: 'تحصيل' });
+          if (!ok) return;
+        }
+        close();
+        const res = applyCollection(id, Math.min(v, due), mode);
+        if (cb) cb(); else route();
+        if (res.touched) toast('تم تحصيل ' + fm(res.amount) + ' ' + CURRENCY + ' على ' + res.touched + ' فاتورة', 'ok');
+      };
+      el.querySelector('[data-s]').onclick = done;
+      el.querySelector('[data-c]').onclick = () => { close(); };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } };
+    }
+  });
+}
+
+/* توزيع مبلغ التحصيل على أقدم الفواتير غير المسددة */
+function applyCollection(id, amount, field) {
+  let left = R2(amount);
+  const invs = invoicesOf(id).filter(i => invRem(i) > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  let touched = 0, done = 0;
+  invs.forEach(i => {
+    if (left <= 0) return;
+    const take = R2(Math.min(invRem(i), left));
+    if (take <= 0) return;
+    i[field] = R2(N(i[field]) + take);
+    left = R2(left - take);
+    done = R2(done + take);
+    touched++;
+  });
+  save();
+  return { touched, amount: done };
+}
+
+/* ---------------- طباعة كشف حساب عميل ---------------- */
+function printClientStatement(view, id) {
+  const c = clientById(id);
+  setTitle('طباعة كشف حساب');
+  if (!c) { view.innerHTML = '<div class="card"><div class="empty">العميل غير موجود</div></div>'; return; }
+  const co = D.settings.company || {};
+  const led = ledgerWithBalance(id);
+  const bal = clientBalance(id);
+  const totD = R2(led.reduce((a, x) => a + N(x.debit), 0));
+  const totC = R2(led.reduce((a, x) => a + N(x.credit), 0));
+  const rows = led.map(x => '<tr><td>' + fd(x.date) + '</td><td style="text-align:start">' + esc(x.label) + '</td>' +
+    '<td>' + (N(x.debit) ? fm(x.debit) : '—') + '</td><td>' + (N(x.credit) ? fm(x.credit) : '—') + '</td>' +
+    '<td>' + fm(x.run) + '</td></tr>').join('');
+
+  view.innerHTML =
+    '<div class="row no-print" style="margin-bottom:12px">' +
+    '<button class="btn ghost" type="button" id="bk">↩ رجوع</button>' +
+    '<button class="btn primary" type="button" id="prn">' + ICONS.print + ' طباعة / PDF</button>' +
+    '</div>' +
+    '<div class="print-sheet" id="sheet">' +
+    '<div class="ph">' +
+    (co.logo ? '<img src="' + co.logo + '" alt="logo">' : '') +
+    '<div class="tt"><h1>' + esc(co.name || 'شركتي للتجارة') + '</h1>' +
+    '<div class="note">' + [co.phone, co.addr, co.email].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+    '<div class="invno"><b>كشف حساب</b><span class="note">' + fd(today()) + '</span></div>' +
+    '</div>' +
+    '<div class="pinfo">' +
+    '<div><b>العميل:</b> ' + esc(c.name) + '</div>' +
+    '<div><b>الهاتف:</b> ' + esc(c.phone || '—') + '</div>' +
+    '<div><b>العنوان:</b> ' + esc(c.addr || '—') + '</div>' +
+    '<div><b>عدد الحركات:</b> ' + led.length + '</div>' +
+    '</div>' +
+    (led.length
+      ? '<table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<div class="note">لا توجد حركات على هذا الحساب</div>') +
+    '<div style="margin-top:14px">' +
+    '<div class="tot"><span>إجمالي المدين</span><b>' + fm(totD) + ' ' + CURRENCY + '</b></div>' +
+    '<div class="tot"><span>إجمالي الدائن</span><b>' + fm(totC) + ' ' + CURRENCY + '</b></div>' +
+    '<div class="tot big"><span>' + (bal >= 0 ? 'المتبقي على العميل (مدين)' : 'رصيد العميل لدينا (دائن)') + '</span><b>' + fm(Math.abs(bal)) + ' ' + CURRENCY + '</b></div>' +
+    '</div>' +
+    '<div class="sign"><span>توقيع العميل: .......................</span><span>' + esc(co.footer || '') + '</span></div>' +
+    '</div>';
+
+  $('#bk').onclick = () => go('#/debts/' + id);
+  $('#prn').onclick = () => window.print();
+}
+
+/* ---------------- طباعة قائمة المدينين والدائنين ---------------- */
+function printDebtsList(view) {
+  setTitle('طباعة المديونيات');
+  const co = D.settings.company || {};
+  const arr = D.clients.map(c => ({ c, bal: clientBalance(c.id), inv: invoicesOf(c.id).length }))
+    .filter(x => x.bal !== 0)
+    .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+  const deb = arr.filter(x => x.bal > 0);
+  const cre = arr.filter(x => x.bal < 0);
+  const sumDeb = R2(deb.reduce((a, x) => a + x.bal, 0));
+  const sumCre = R2(cre.reduce((a, x) => a + Math.abs(x.bal), 0));
+
+  const section = (title, rows, sign) => rows.length
+    ? '<h3 style="margin:16px 0 6px;font-size:15px">' + title + ' (' + rows.length + ')</h3>' +
+      '<table><thead><tr><th>#</th><th>العميل</th><th>الهاتف</th><th>فواتير</th><th>' + (sign > 0 ? 'مدين' : 'دائن') + '</th></tr></thead><tbody>' +
+      rows.map((x, i) => '<tr><td>' + (i + 1) + '</td><td style="text-align:start">' + esc(x.c.name) + '</td><td>' + esc(x.c.phone || '—') + '</td>' +
+        '<td>' + x.inv + '</td><td>' + fm(Math.abs(x.bal)) + '</td></tr>').join('') +
+      '</tbody><tfoot><tr><td colspan="4">الإجمالي</td><td>' + fm(sign > 0 ? sumDeb : sumCre) + '</td></tr></tfoot></table>'
+    : '<div class="note" style="margin-top:10px">لا يوجد</div>';
+
+  view.innerHTML =
+    '<div class="row no-print" style="margin-bottom:12px">' +
+    '<button class="btn ghost" type="button" id="bk">↩ رجوع</button>' +
+    '<button class="btn primary" type="button" id="prn">' + ICONS.print + ' طباعة / PDF</button>' +
+    '</div>' +
+    '<div class="print-sheet" id="sheet">' +
+    '<div class="ph">' +
+    (co.logo ? '<img src="' + co.logo + '" alt="logo">' : '') +
+    '<div class="tt"><h1>' + esc(co.name || 'شركتي للتجارة') + '</h1>' +
+    '<div class="note">' + [co.phone, co.addr, co.email].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+    '<div class="invno"><b>قائمة المديونيات</b><span class="note">' + fd(today()) + '</span></div>' +
+    '</div>' +
+    section('عملاء مدينون', deb, 1) +
+    section('عملاء دائنون (لهم رصيد)', cre, -1) +
+    '<div style="margin-top:16px">' +
+    '<div class="tot"><span>إجمالي المديونيات (مدين)</span><b>' + fm(sumDeb) + ' ' + CURRENCY + '</b></div>' +
+    '<div class="tot"><span>إجمالي أرصدة الدائنين</span><b>' + fm(sumCre) + ' ' + CURRENCY + '</b></div>' +
+    '<div class="tot big"><span>الصافي</span><b>' + fm(R2(sumDeb - sumCre)) + ' ' + CURRENCY + '</b></div>' +
+    '</div>' +
+    '<div class="sign"><span>توقيع المسؤول: .......................</span><span>' + esc(co.footer || '') + '</span></div>' +
+    '</div>';
+
+  $('#bk').onclick = () => go('#/debts');
+  $('#prn').onclick = () => window.print();
 }
 /* =====================================================================
    التشغيل
