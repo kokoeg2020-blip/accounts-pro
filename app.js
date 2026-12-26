@@ -159,14 +159,66 @@ function save() {
   if (net) { net.textContent = memOnly ? 'بدون حفظ' : 'محفوظ'; net.className = 'pill ' + (memOnly ? 'bad' : 'ok'); }
 }
 
+/* هل البيانات فاضية تماماً؟ (تُستخدم حتى لا تمسح نسخة احتياطية سليمة) */
+function dataIsEmpty(x) {
+  if (!x || typeof x !== 'object') return true;
+  const n = k => (Array.isArray(x[k]) ? x[k].length : 0);
+  return (n('clients') + n('invoices') + n('expenses') + n('moves') + n('counts') + n('users')) === 0;
+}
+
 function dailyBackup() {
   try {
     const mark = localStorage.getItem(KEY + '.lastbak');
     if (mark === today()) return;
     const raw = localStorage.getItem(KEY);
-    if (raw) localStorage.setItem(KEY + '.bak', raw);
+    if (!raw) return;
+    let obj = null;
+    try { obj = JSON.parse(raw); } catch (e) { return; }
+    /* لا تكتب فوق النسخة السليمة إذا كانت البيانات الحالية فاضية */
+    if (dataIsEmpty(obj)) return;
+    localStorage.setItem(KEY + '.bak', raw);
     localStorage.setItem(KEY + '.lastbak', today());
   } catch (e) { /* تجاهل */ }
+}
+
+/* معلومات النسخة اليومية المحفوظة (أو null إن لم توجد) */
+function backupInfo() {
+  try {
+    const raw = localStorage.getItem(KEY + '.bak');
+    if (!raw) return null;
+    const d = normalize(JSON.parse(raw));
+    if (dataIsEmpty(d)) return null;
+    return {
+      raw,
+      at: localStorage.getItem(KEY + '.lastbak') || '',
+      clients: d.clients.length,
+      invoices: d.invoices.length,
+      expenses: d.expenses.length,
+      company: (d.settings.company || {}).name || ''
+    };
+  } catch (e) { return null; }
+}
+
+/* استعادة النسخة اليومية */
+async function restoreDailyBackup() {
+  const info = backupInfo();
+  if (!info) return toast('لا توجد نسخة يومية محفوظة', 'err');
+  const cur = { clients: D.clients.length, invoices: D.invoices.length };
+  const ok = await confirmBox(
+    'سيتم استبدال البيانات الحالية (عملاء: <b>' + cur.clients + '</b> — فواتير: <b>' + cur.invoices + '</b>) ' +
+    'بالنسخة المحفوظة (عملاء: <b>' + info.clients + '</b> — فواتير: <b>' + info.invoices + '</b>' +
+    (info.at ? ' — بتاريخ ' + fd(info.at) : '') + '). متابعة؟', { ok: 'استعادة النسخة' });
+  if (!ok) return;
+  try { localStorage.setItem(KEY, info.raw); }
+  catch (e) { return toast('تعذر الحفظ على هذا المتصفح', 'err'); }
+  D = load();
+  if (!restoreSession()) { showLogin(); return; }
+  applyTheme();
+  paintChrome();
+  renderNav();
+  showApp();
+  route();
+  toast('تمت استعادة النسخة اليومية', 'ok');
 }
 
 /* ------------------------- المستخدمون والصلاحيات ------------------------- */
@@ -1709,7 +1761,7 @@ function expenseForm(id, cb) {
 /* =====================================================================
    الإعدادات
    ===================================================================== */
-const APP_VERSION = '1.0.7';
+const APP_VERSION = '1.0.8';
 
 function pickFile(accept, cb) {
   const inp = document.createElement('input');
@@ -1743,6 +1795,7 @@ V.settings = function (view, parts) {
   setTitle('الإعدادات');
   const co = D.settings.company;
   const th = D.settings.theme;
+  const bk = backupInfo();
 
   view.innerHTML =
     /* هوية الشركة */
@@ -1806,6 +1859,12 @@ V.settings = function (view, parts) {
     '<div class="row" style="margin-top:8px">' +
     '<button class="btn ghost" id="impOld" type="button">استيراد من التطبيق القديم</button>' +
     '</div>' +
+    (bk
+      ? '<div class="row" style="margin-top:8px;align-items:center">' +
+        '<button class="btn ghost" id="resBak" type="button">↺ استعادة النسخة اليومية</button>' +
+        '<span class="note">نسخة محفوظة' + (bk.at ? ' بتاريخ ' + fd(bk.at) : '') + ' — ' + bk.clients + ' عميل، ' + bk.invoices + ' فاتورة</span>' +
+        '</div>'
+      : '<div class="note" style="margin-top:8px">لا توجد نسخة يومية محفوظة بعد — تُحفظ نسخة تلقائياً مرة كل يوم عند فتح التطبيق.</div>') +
     '</div>' +
 
     /* العملاء استيراد وتصدير */
@@ -1923,6 +1982,8 @@ V.settings = function (view, parts) {
     if (!obj || (!obj.clients && !obj.customers)) return toast('هذا ليس ملف نسخة احتياطية صالحاً', 'err');
     restoreBackup(obj);
   }));
+  const resBak = $('#resBak');
+  if (resBak) resBak.onclick = () => restoreDailyBackup();
   $('#impOld').onclick = () => pickFile('.json,application/json', f => readText(f, txt => {
     let obj = null;
     try { obj = JSON.parse(txt); } catch (e) { return toast('ملف غير صالح', 'err'); }
